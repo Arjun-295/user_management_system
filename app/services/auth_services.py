@@ -1,0 +1,116 @@
+
+from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.schemas.user import UserRegister
+from app.models.user import User
+
+from app.repositories import user_repository
+from app.core.security import hash_password, verify_password
+
+
+def register_user(
+    db: Session,
+    user_data: UserRegister,
+) -> User:
+
+    email = str(user_data.email).strip().lower()
+    username = user_data.username.strip()
+
+    # Check duplicate email
+    existing_email = user_repository.get_user_by_email(
+        db, email
+    )
+
+    if existing_email:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Email is already registered",
+        )
+
+    # Check duplicate username
+    existing_username = user_repository.get_user_by_username(
+        db, username
+    )
+
+    if existing_username:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Username is already taken",
+        )
+
+    # Hash password before saving
+    hashed_password = hash_password(user_data.password)
+
+    try:
+        new_user = user_repository.create_user(
+            db=db,
+            email=email,
+            username=username,
+            full_name=user_data.full_name,
+            hashed_password=hashed_password,
+        )
+
+        db.commit()
+        db.refresh(new_user)
+
+        return new_user
+
+    except IntegrityError:
+        db.rollback()
+
+        # Handle concurrent registration attempts.
+        if user_repository.get_user_by_email(db, email):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Email is already registered",
+            )
+
+        if user_repository.get_user_by_username(db, username):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Username is already taken",
+            )
+
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="User could not be created due to a database constraint",
+        )
+
+    except Exception:
+        db.rollback()
+        raise
+
+
+def authenticate_user(
+    db: Session,
+    *,
+    email: str,
+    password: str,
+) -> User:
+
+    email = email.strip().lower()
+
+    user = user_repository.get_user_by_email(
+        db, email
+    )
+
+    # Use the same error for unknown email and wrong password.
+    if not user or not verify_password(
+        password,
+        user.hashed_password,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your account is inactive",
+        )
+
+    return user
