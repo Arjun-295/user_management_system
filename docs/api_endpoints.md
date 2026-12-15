@@ -39,6 +39,16 @@ username=user@example.com&password=your-password
 The response contains a Bearer access token. Send it on authenticated
 requests as `Authorization: Bearer <access_token>`.
 
+The access token includes the user ID, email, display name, and roles inside
+its JSON-encoded `sub` claim, along with issuer, audience, issued-at, not-before,
+expiry, token ID, and token type claims. The `roles` list is currently empty
+because role assignments are not yet wired to the user model.
+
+`POST /auth/logout` requires the current Bearer access token. It revokes that
+token immediately; clients should also discard their local copy. Repeating the
+logout request with the same unexpired token succeeds without creating
+duplicate revocation records.
+
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
 | POST | `/auth/register` | Public | Register a new user |
@@ -59,8 +69,8 @@ requests as `Authorization: Bearer <access_token>`.
 | GET | `/users/{user_id}` | Admin | Retrieve user by ID |
 | PATCH | `/users/{user_id}` | Admin | Update user details |
 | DELETE | `/users/{user_id}` | Admin | Deactivate user |
-| GET | `/users/me` | Authenticated | Retrieve own profile |
-| PATCH | `/users/me` | Authenticated | Update own profile |
+| GET | `/users/profile` | Authenticated | Retrieve own profile |
+| PATCH | `/users/profile` | Authenticated | Update own profile |
 | PATCH | `/users/{user_id}/status` | Admin | Activate/deactivate account |
 
 ## 3. Role Management APIs
@@ -162,6 +172,6 @@ requests as `Authorization: Bearer <access_token>`.
 - Apply pagination to collection endpoints.
 - Write integration tests for protected endpoints.
 
-**Note:** `GET /auth/me` from the earlier proposal is consolidated into `GET /users/me` to avoid duplicate functionality. The total of 33 reflects this consolidation.
+**Note:** `GET /auth/me` from the earlier proposal is consolidated into `GET /users/profile` to avoid duplicate functionality. The total of 33 reflects this consolidation.
 
 **Future extensions:** Password recovery, email verification, and audit logging will require additional implementation and potentially additional database tables.

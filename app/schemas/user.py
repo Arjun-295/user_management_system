@@ -25,6 +25,21 @@ class UserResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
+
+class AccessTokenSubject(BaseModel):
+    id: str
+    email: EmailStr
+    display_name: str | None
+    roles: list[str]
+
+
+class UserProfileResponse(BaseModel):
+    id: int
+    email: EmailStr
+    display_name: str | None
+    roles: list[str]
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"

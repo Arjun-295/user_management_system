@@ -1,10 +1,17 @@
 
-from fastapi import APIRouter, Depends, status
+from datetime import datetime, timezone
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import Response
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_access_token_payload
+from app.core.config import settings
+from app.core.security import create_access_token
 from app.db.session import get_db
-
+from app.repositories.token_repository import revoke_access_token
 from app.schemas.user import (
     UserRegister,
     UserResponse,
@@ -15,9 +22,6 @@ from app.services.auth_services import (
     register_user,
     authenticate_user,
 )
-
-from app.core.security import create_access_token
-from app.core.config import settings
 
 
 router = APIRouter(
@@ -57,10 +61,40 @@ def login(
         password=form_data.password,
     )
 
-    access_token = create_access_token(user.id)
+    access_token = create_access_token(
+        user_id=user.id,
+        email=user.email,
+        display_name=user.full_name,
+        roles=[],
+    )
 
     return TokenResponse(
         access_token=access_token,
         token_type="bearer",
         expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     )
+
+
+@router.post(
+    "/logout",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def logout(
+    payload: dict[str, Any] = Depends(get_access_token_payload),
+    db: Session = Depends(get_db),
+) -> Response:
+    jti = payload.get("jti")
+    expires_at = payload.get("exp")
+    if not isinstance(jti, str) or not isinstance(expires_at, (int, float)):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    revoke_access_token(
+        db,
+        jti=jti,
+        expires_at=datetime.fromtimestamp(expires_at, tz=timezone.utc),
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
