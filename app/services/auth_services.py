@@ -2,9 +2,11 @@
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy import select
 
 from app.schemas.user import UserRegister
 from app.models.user import User
+from app.models.role import Role
 
 from app.repositories import user_repository
 from app.core.security import hash_password, verify_password
@@ -51,6 +53,17 @@ def register_user(
             full_name=user_data.full_name,
             hashed_password=hashed_password,
         )
+
+        default_role = db.scalar(
+            select(Role).where(Role.name == "user")
+        )
+        if default_role is None:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Default user role is not configured",
+            )
+
+        new_user.roles.append(default_role)
 
         db.commit()
         db.refresh(new_user)

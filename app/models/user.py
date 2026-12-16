@@ -2,9 +2,10 @@
 from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, Integer, String, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.models.user_role import UserRole
 
 
 class User(Base):
@@ -65,6 +66,12 @@ class User(Base):
         server_default=func.now(),
         onupdate=func.now(),
         nullable=False
+    )
+
+    roles: Mapped[list["Role"]] = relationship(
+        "Role",
+        secondary=UserRole.__table__,
+        back_populates="users",
     )
 
     def __repr__(self):

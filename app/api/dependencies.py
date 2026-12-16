@@ -13,6 +13,7 @@ from app.db.session import get_db
 from app.repositories import token_repository
 from app.repositories import user_repository
 from app.schemas.user import AccessTokenSubject
+from app.models.user import User
 
 
 oauth2_scheme = OAuth2PasswordBearer(
@@ -91,3 +92,37 @@ def get_current_user(
             detail="Your account is inactive",
         )
     return user
+
+
+def require_role(role_name: str):
+    def dependency(
+        current_user: User = Depends(get_current_user),
+    ) -> User:
+        role_names = {role.name for role in current_user.roles}
+        if role_name not in role_names:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Role '{role_name}' is required",
+            )
+        return current_user
+
+    return dependency
+
+
+def require_permission(permission_name: str):
+    def dependency(
+        current_user: User = Depends(get_current_user),
+    ) -> User:
+        permission_names = {
+            permission.name
+            for role in current_user.roles
+            for permission in role.permissions
+        }
+        if permission_name not in permission_names:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Permission '{permission_name}' is required",
+            )
+        return current_user
+
+    return dependency

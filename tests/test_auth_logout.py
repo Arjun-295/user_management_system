@@ -13,18 +13,24 @@ from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.api.deps import (
+from app.api.dependencies import (
     get_access_token_payload,
     get_access_token_subject,
     get_current_user,
     get_valid_access_token_payload,
+    require_permission,
+    require_role,
 )
-from app.api.v1.endpoints.auth import logout
+from app.api.auth import logout
+from app.api.users import read_profile
 from app.core.config import settings
 from app.core.security import create_access_token, decode_access_token
 from app.db.base import Base
 from app.models.revoked_access_token import RevokedAccessToken
+from app.models.role import Role
 from app.models.user import User
+from app.schemas.user import UserRegister
+from app.services.auth_services import register_user
 
 
 class AuthLogoutTests(unittest.TestCase):
@@ -48,6 +54,16 @@ class AuthLogoutTests(unittest.TestCase):
         self.db.add(self.user)
         self.db.commit()
         self.db.refresh(self.user)
+        self.admin_role = Role(
+            name="admin",
+            description="Full system administration access",
+        )
+        self.db.add(self.admin_role)
+        self.db.commit()
+        self.db.refresh(self.admin_role)
+        self.user.roles.append(self.admin_role)
+        self.db.commit()
+        self.db.refresh(self.user)
         self.token = create_access_token(
             user_id=self.user.id,
             email=self.user.email,
@@ -69,6 +85,55 @@ class AuthLogoutTests(unittest.TestCase):
         current_user = get_current_user(subject=subject, db=self.db)
 
         self.assertEqual(current_user.id, self.user.id)
+
+    def test_profile_uses_database_user_fields(self) -> None:
+        self.user.email = "database@example.com"
+        self.user.full_name = "Database Name"
+        self.db.commit()
+        self.db.refresh(self.user)
+
+        profile = read_profile(current_user=self.user)
+
+        self.assertEqual(profile.email, "database@example.com")
+        self.assertEqual(profile.display_name, "Database Name")
+        self.assertEqual(profile.roles, ["admin"])
+
+    def test_admin_role_authorizes_admin_dependency(self) -> None:
+        dependency = require_role("admin")
+
+        authorized_user = dependency(current_user=self.user)
+
+        self.assertEqual(authorized_user.id, self.user.id)
+
+    def test_missing_permission_is_forbidden(self) -> None:
+        dependency = require_permission("users.delete")
+
+        with self.assertRaises(HTTPException) as raised:
+            dependency(current_user=self.user)
+
+        self.assertEqual(raised.exception.status_code, 403)
+
+    def test_registration_assigns_default_user_role(self) -> None:
+        default_role = Role(
+            name="user",
+            description="Standard authenticated user",
+        )
+        self.db.add(default_role)
+        self.db.commit()
+
+        registered_user = register_user(
+            self.db,
+            UserRegister(
+                email="new-user@example.com",
+                username="new-user",
+                password="a-strong-password",
+            ),
+        )
+
+        self.assertEqual(
+            [role.name for role in registered_user.roles],
+            ["user"],
+        )
 
     def test_revoked_token_is_rejected(self) -> None:
         logout(payload=self.payload, db=self.db)
@@ -112,8 +177,8 @@ class AuthLogoutTests(unittest.TestCase):
             select(func.count()).select_from(RevokedAccessToken)
         )
 
-        self.assertEqual(first_response.status_code, 204)
-        self.assertEqual(second_response.status_code, 204)
+        self.assertEqual(first_response.message, "Successfully Logged out")
+        self.assertEqual(second_response.message, "Successfully Logged out")
         self.assertEqual(revoked_count, 1)
 
 

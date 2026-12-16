@@ -7,7 +7,7 @@ from fastapi.responses import Response
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_access_token_payload
+from app.api.dependencies import get_access_token_payload
 from app.core.config import settings
 from app.core.security import create_access_token
 from app.db.session import get_db
@@ -16,6 +16,7 @@ from app.schemas.user import (
     UserRegister,
     UserResponse,
     TokenResponse,
+    LogoutResponse
 )
 
 from app.services.auth_services import (
@@ -65,7 +66,7 @@ def login(
         user_id=user.id,
         email=user.email,
         display_name=user.full_name,
-        roles=[],
+        roles=[role.name for role in user.roles],
     )
 
     return TokenResponse(
@@ -77,12 +78,12 @@ def login(
 
 @router.post(
     "/logout",
-    status_code=status.HTTP_204_NO_CONTENT,
+    status_code=status.HTTP_200_OK,
 )
 def logout(
     payload: dict[str, Any] = Depends(get_access_token_payload),
     db: Session = Depends(get_db),
-) -> Response:
+) -> LogoutResponse:
     jti = payload.get("jti")
     expires_at = payload.get("exp")
     if not isinstance(jti, str) or not isinstance(expires_at, (int, float)):
@@ -97,4 +98,4 @@ def logout(
         jti=jti,
         expires_at=datetime.fromtimestamp(expires_at, tz=timezone.utc),
     )
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return LogoutResponse(message="Successfully Logged out")

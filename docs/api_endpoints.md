@@ -73,6 +73,9 @@ duplicate revocation records.
 | PATCH | `/users/profile` | Authenticated | Update own profile |
 | PATCH | `/users/{user_id}/status` | Admin | Activate/deactivate account |
 
+`GET /users/profile` reads the user's ID, email, and full name from the database.
+The response includes the roles assigned to the user.
+
 ## 3. Role Management APIs
 
 **Base path:** `/api/v1/roles`
