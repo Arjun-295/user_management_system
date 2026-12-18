@@ -3,6 +3,7 @@
 import AuthGuard from "@/components/auth/auth-guard";
 import DashboardHeader from "@/components/layout/dashboard-header";
 import ProfileCard from "@/components/dashboard/profile-card";
+import UsersCard from "@/components/dashboard/users-card";
 import { useAuth } from "@/lib/auth-context";
 
 export default function DashboardPage() {
@@ -29,6 +30,7 @@ function DashboardContent() {
 
         <div className="grid grid-cols-1 gap-6">
           <ProfileCard />
+          <UsersCard />
         </div>
       </div>
     </main>

@@ -2,6 +2,7 @@ import type {
   LoginResponse,
   RegisterPayload,
   UserProfile,
+  AdminUser,
 } from "@/types/auth";
 
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
@@ -59,6 +60,20 @@ export async function getUserProfile(
       Authorization: `Bearer ${token}`,
     },
     cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error(await getError(response));
+  }
+
+  return response.json();
+}
+
+export async function getAdminUsers(token: string): Promise<AdminUser[]> {
+  const response = await fetch(`${API_URL}/users`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
   });
 
   if (!response.ok) {

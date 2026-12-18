@@ -10,6 +10,10 @@ from app.models.role import Role
 
 from app.repositories import user_repository
 from app.core.security import hash_password, verify_password
+from app.core.logging import get_logger
+
+
+logger = get_logger(__name__)
 
 
 def register_user(
@@ -26,6 +30,9 @@ def register_user(
     )
 
     if existing_email:
+        logger.warning(
+            "User registration rejected because the email is already registered"
+        )
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Email is already registered",
@@ -37,6 +44,9 @@ def register_user(
     )
 
     if existing_username:
+        logger.warning(
+            "User registration rejected because the username is already taken"
+        )
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Username is already taken",
@@ -58,6 +68,9 @@ def register_user(
             select(Role).where(Role.name == "user")
         )
         if default_role is None:
+            logger.error(
+                "User registration failed because the default role is missing"
+            )
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Default user role is not configured",
@@ -68,10 +81,12 @@ def register_user(
         db.commit()
         db.refresh(new_user)
 
+        logger.info("User registration completed")
         return new_user
 
     except IntegrityError:
         db.rollback()
+        logger.warning("User registration failed due to a database constraint")
 
         # Handle concurrent registration attempts.
         if user_repository.get_user_by_email(db, email):
@@ -93,6 +108,7 @@ def register_user(
 
     except Exception:
         db.rollback()
+        logger.error("User registration failed; transaction rolled back")
         raise
 
 
@@ -114,6 +130,7 @@ def authenticate_user(
         password,
         user.hashed_password,
     ):
+        logger.warning("User authentication failed")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
@@ -121,9 +138,11 @@ def authenticate_user(
         )
 
     if not user.is_active:
+        logger.warning("Authentication rejected for an inactive account")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Your account is inactive",
         )
 
+    logger.info("User authentication succeeded")
     return user

@@ -40,6 +40,16 @@ class UserProfileResponse(BaseModel):
     roles: list[str]
 
 
+class AdminUserResponse(BaseModel):
+    id: int
+    email: EmailStr
+    username: str
+    full_name: str | None
+    is_active: bool
+    roles: list[str]
+    permissions: list[str]
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"

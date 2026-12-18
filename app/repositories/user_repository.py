@@ -1,8 +1,13 @@
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models.user import User
+from app.models.role import Role
+from app.core.logging import get_logger
+
+
+logger = get_logger(__name__)
 
 
 def get_user_by_email(
@@ -32,6 +37,19 @@ def get_user_by_id(
     return db.scalar(statement)
 
 
+def get_users_with_roles_and_permissions(db: Session) -> list[User]:
+    statement = (
+        select(User)
+        .options(
+            selectinload(User.roles).selectinload(Role.permissions)
+        )
+        .order_by(User.id)
+    )
+    users = list(db.scalars(statement).all())
+    logger.info("Loaded %d users with roles and permissions", len(users))
+    return users
+
+
 def create_user(
     db: Session,
     *,
@@ -55,4 +73,5 @@ def create_user(
     # Load database-generated values such as id and timestamps.
     db.refresh(new_user)
 
+    logger.info("Created user record in the current transaction")
     return new_user

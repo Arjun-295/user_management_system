@@ -18,6 +18,16 @@ export interface JwtSessionClaims {
   token_type: string;
 }
 
+export interface AdminUser {
+  id: number;
+  email: string;
+  username: string;
+  full_name: string | null;
+  is_active: boolean;
+  roles: string[];
+  permissions: string[];
+}
+
 export interface RegisterPayload {
   email: string;
   username: string;

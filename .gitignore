@@ -15,6 +15,7 @@ venv/
 .vscode/
 
 # Logs
+/logs/
 *.log
 
 # OS
